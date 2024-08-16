@@ -1,0 +1,44 @@
+version: '3.8'
+services:
+  app:
+    build:
+     context: .
+     dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    command: npm run start:dev
+    depends_on:
+      - db
+    networks:
+      - location_network
+  admin:
+    image: adminer
+    restart: always
+    depends_on:
+      - db
+    ports:
+      - "8080:8080"
+    networks:
+      - location_network     
+  db:
+    image: postgres
+    container_name: anil_container
+    restart: always
+    environment:
+      POSTGRES_USER: mali
+      POSTGRES_PASSWORD: ***
+      POSTGRES_DB: locas-app-db
+    networks:
+     - location_network
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+ 
+volumes:
+  postgres_data:
+  db-data:
+
+networks:
+  location_network:
+   driver: bridge
