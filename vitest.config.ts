@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
+    // Nest and class-validator read decorator metadata through this polyfill.
+    setupFiles: ['reflect-metadata'],
   },
 });
