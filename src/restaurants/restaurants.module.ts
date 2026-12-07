@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Restaurants } from './restaurants.entity';
-import { RestaurantService } from './restaurants.service';
-import { RestaurantController } from './restaurants.controller';
+import { Restaurants } from './restaurants.entity.js';
+import { RestaurantService } from './restaurants.service.js';
+import { RestaurantController } from './restaurants.controller.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Restaurants])],

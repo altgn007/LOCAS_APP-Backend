@@ -1,11 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { NotFoundException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Comments } from './comment.entity';
-import { CreateCommentDto } from '../dto/create-comment.dto';
-import { UpdateCommentDto } from '../dto/update-comment.dto';
-import { Users } from '../user/user.entity';
-import { Posts } from '../posts/post.entity';
+import { Comments } from './comment.entity.js';
+import { CreateCommentDto } from '../dto/create-comment.dto.js';
+import { UpdateCommentDto } from '../dto/update-comment.dto.js';
+import { Users } from '../user/user.entity.js';
+import { Posts } from '../posts/post.entity.js';
 
 @Injectable()
 export class CommentsService {
@@ -23,20 +23,30 @@ export class CommentsService {
       commentText,
       commentDate: new Date(),
       user: { userid },
-      post: { postid }
+      post: { postid },
     });
     return await this.commentsRepository.save(comment);
   }
 
   async findAll(): Promise<Comments[]> {
-    return await this.commentsRepository.find({ relations: ['user', 'post'] });
+    return await this.commentsRepository.find({
+      relations: { user: true, post: true },
+    });
   }
 
   async findOne(id: number): Promise<Comments> {
-    return await this.commentsRepository.findOne({ where: { commentid: id }, relations: ['user', 'post'] });
+    const comment = await this.commentsRepository.findOne({
+      where: { commentid: id },
+      relations: { user: true, post: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    return comment;
   }
 
-  async updateComment(id: number, updateCommentDto: UpdateCommentDto): Promise<Comments> {
+  async updateComment(
+    id: number,
+    updateCommentDto: UpdateCommentDto,
+  ): Promise<Comments> {
     await this.commentsRepository.update(id, updateCommentDto);
     return this.findOne(id);
   }
@@ -44,5 +54,4 @@ export class CommentsService {
   async deleteComment(id: number): Promise<void> {
     await this.commentsRepository.delete(id);
   }
-
 }
