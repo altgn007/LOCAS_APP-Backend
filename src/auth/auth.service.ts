@@ -12,7 +12,7 @@ import { UsersService } from '../users/users.service.js';
 import type { AuthResponseDto, LoginDto, RegisterDto } from './dto/auth.dto.js';
 
 /** Work factor 12 ≈ 250 ms per hash: slow for attackers, fine for a login. */
-const BCRYPT_ROUNDS = 12;
+export const BCRYPT_ROUNDS = 12;
 
 /**
  * Compared against when the user does not exist, so an unknown username
@@ -23,6 +23,8 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equalizer', BCRYPT_ROUNDS);
 export interface JwtPayload {
   sub: number;
   username: string;
+  /** Issued-at, seconds since epoch (added by jsonwebtoken). */
+  iat?: number;
 }
 
 @Injectable()
@@ -68,7 +70,11 @@ export class AuthService {
     return { available: !(await this.users.usernameTaken(username)) };
   }
 
-  /** Verifies a token and that its user still exists (deleted accounts lose access). */
+  /**
+   * Verifies a token, that its user still exists (deleted accounts lose
+   * access) and that it was issued after the last password change (a reset
+   * signs out every other device).
+   */
   async verify(token: string): Promise<AuthUser> {
     let payload: JwtPayload;
     try {
@@ -76,7 +82,11 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid or expired token.');
     }
-    if (!(await this.users.exists(payload.sub))) {
+    const state = await this.users.findAuthState(payload.sub);
+    const changedAt = state?.passwordChangedAt
+      ? Math.floor(state.passwordChangedAt.getTime() / 1000)
+      : 0;
+    if (!state || (payload.iat ?? 0) < changedAt) {
       throw new UnauthorizedException('Invalid or expired token.');
     }
     return { id: payload.sub, username: payload.username };

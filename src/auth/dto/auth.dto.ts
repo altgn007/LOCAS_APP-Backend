@@ -79,6 +79,32 @@ export class CheckUsernameDto {
   username: string;
 }
 
+export class ForgotPasswordDto extends CheckEmailDto {}
+
+export class ResetPasswordDto {
+  @ApiProperty({ example: 'mali@example.com' })
+  @Transform(normalize)
+  @IsEmail({}, { message: 'Please enter a valid email address.' })
+  email: string;
+
+  @ApiProperty({
+    example: '123456',
+    description: 'The 6-digit code from the email',
+  })
+  @Matches(/^\d{6}$/, { message: 'The code has 6 digits.' })
+  code: string;
+
+  @ApiProperty({ example: 'N3wPassw0rd!' })
+  @IsString()
+  @MaxLength(72)
+  @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
+  newPassword: string;
+}
+
+export class MessageDto {
+  @ApiProperty() message: string;
+}
+
 export class AvailabilityDto {
   @ApiProperty()
   available: boolean;

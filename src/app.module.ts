@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module.js';
+import { CheckInsModule } from './checkins/checkins.module.js';
 import { CommentsModule } from './comments/comments.module.js';
 import {
   type EnvironmentVariables,
@@ -11,7 +12,11 @@ import {
   validateEnv,
 } from './config/env.validation.js';
 import { HealthController } from './health/health.controller.js';
+import { FriendsModule } from './friends/friends.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
+import { SeedService } from './seed/seed.service.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 import { UsersModule } from './users/users.module.js';
 import { VenuesModule } from './venues/venues.module.js';
 
@@ -40,9 +45,13 @@ import { VenuesModule } from './venues/venues.module.js';
     VenuesModule,
     PostsModule,
     CommentsModule,
+    FriendsModule,
+    CheckInsModule,
+    NotificationsModule,
+    UploadsModule,
   ],
   controllers: [HealthController],
   // Runs before the JWT guard (registered in AuthModule), so floods are cut early.
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, SeedService],
 })
 export class AppModule {}

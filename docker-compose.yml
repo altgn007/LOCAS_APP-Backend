@@ -11,13 +11,27 @@ services:
       DB_PORT: 5432
       # The container always listens on 3000; PORT in .env only picks the host port.
       PORT: 3000
+      UPLOAD_DIR: /app/uploads
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
       # Schema sync stays on for local development; production should use migrations.
       NODE_ENV: development
     ports:
       - '${PORT:-3000}:3000'
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  # Catches all outgoing mail (password reset codes): http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
     restart: unless-stopped
 
   db:
@@ -49,3 +63,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

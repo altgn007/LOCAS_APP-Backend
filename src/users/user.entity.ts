@@ -25,6 +25,10 @@ export class User {
   @Column({ type: 'text', select: false })
   passwordHash: string;
 
+  /** Tokens issued before this moment are rejected (set on password reset). */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  passwordChangedAt: Date | null;
+
   @ApiProperty()
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

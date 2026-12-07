@@ -15,8 +15,25 @@ export class UsersService {
     return user;
   }
 
-  exists(id: number): Promise<boolean> {
-    return this.users.existsBy({ id });
+  /** What the auth guard needs: does the user exist, and when did the password change? */
+  findAuthState(
+    id: number,
+  ): Promise<Pick<User, 'id' | 'passwordChangedAt'> | null> {
+    return this.users.findOne({
+      where: { id },
+      select: { id: true, passwordChangedAt: true },
+    });
+  }
+
+  findByEmail(email: string): Promise<User | null> {
+    return this.users.findOneBy({ email: email.trim().toLowerCase() });
+  }
+
+  async updatePassword(id: number, passwordHash: string): Promise<void> {
+    await this.users.update(
+      { id },
+      { passwordHash, passwordChangedAt: new Date() },
+    );
   }
 
   emailTaken(email: string): Promise<boolean> {
