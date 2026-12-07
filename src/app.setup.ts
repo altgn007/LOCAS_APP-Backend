@@ -24,14 +24,29 @@ export function configureApp(app: INestApplication): INestApplication {
   return app;
 }
 
-export function setupSwagger(app: INestApplication): void {
+/** The OpenAPI document of every route (served at /docs and /docs-json). */
+export function createSwaggerDocument(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle('#LOCAS API')
     .setDescription(
-      'Discover cafes, see how crowded they are and where your friends are.',
+      'Discover cafes, see how crowded they are and where your friends are.\n\n' +
+        'Sign in with `POST /auth/login` (or register), then click **Authorize** ' +
+        'and paste the `accessToken`. Every route needs it unless marked otherwise.',
     )
     .setVersion('1.0')
     .addBearerAuth()
+    .addGlobalResponse(
+      {
+        status: 400,
+        description: 'Validation failed (`message` lists the problems)',
+      },
+      { status: 401, description: 'Missing, invalid or expired token' },
+      { status: 429, description: 'Too many requests, try again later' },
+    )
     .build();
-  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
+  return SwaggerModule.createDocument(app, config);
+}
+
+export function setupSwagger(app: INestApplication): void {
+  SwaggerModule.setup('docs', app, createSwaggerDocument(app));
 }

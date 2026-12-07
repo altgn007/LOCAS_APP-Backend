@@ -54,6 +54,7 @@ export class NotificationsController {
   }
 
   @Get('unread-count')
+  @ApiOperation({ summary: 'Number of unread notifications (for a badge)' })
   @ApiOkResponse({ type: UnreadCountDto })
   async unreadCount(@CurrentUser() user: AuthUser): Promise<UnreadCountDto> {
     return { count: await this.notifications.unreadCount(user.id) };

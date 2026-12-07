@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBadRequestResponse,
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
@@ -76,6 +77,9 @@ export class UploadsController {
     },
   })
   @ApiCreatedResponse({ type: UploadResultDto })
+  @ApiBadRequestResponse({
+    description: 'No file, too large, or not a real JPEG/PNG',
+  })
   @UseInterceptors(
     FileInterceptor('photo', {
       storage: memoryStorage(),

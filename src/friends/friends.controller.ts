@@ -83,6 +83,7 @@ export class FriendsController {
 
   @Post('requests/:id/accept')
   @HttpCode(204)
+  @ApiOperation({ summary: 'Accept a friend request sent to you' })
   @ApiNoContentResponse()
   @ApiForbiddenResponse({ description: 'Not addressed to you' })
   async accept(

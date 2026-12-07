@@ -69,6 +69,7 @@ export class PostsController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'One post with its comment count' })
   @ApiOkResponse({ type: PostDto })
   @ApiNotFoundResponse()
   async findOne(@Param('id', ParseIntPipe) id: number): Promise<PostDto> {
