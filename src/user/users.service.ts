@@ -1,77 +1,87 @@
 import { HttpException, Injectable, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Users } from './user.entity';
-import * as bcrypt from "bcrypt"
-import { RegisterUserDto } from "../dto/register-user.dto"
-import { LoginDTO } from 'src/dto/login.dto';
-import { JwtService } from '@nestjs/jwt'
+import { Users } from './user.entity.js';
+import * as bcrypt from 'bcrypt';
+import { RegisterUserDto } from '../dto/register-user.dto.js';
+import { LoginDTO } from '../dto/login.dto.js';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class UserService {
   constructor(
-      @InjectRepository(Users)
-      private readonly userRepository: Repository<Users>,
-      @Inject(JwtService)
-      private readonly jwtService:JwtService
+    @InjectRepository(Users)
+    private readonly userRepository: Repository<Users>,
+    @Inject(JwtService)
+    private readonly jwtService: JwtService,
   ) {}
 
-  async register(registerUserDto: RegisterUserDto): Promise<{ message: string; user: Users }> {
+  async register(
+    registerUserDto: RegisterUserDto,
+  ): Promise<{ message: string; user: Users }> {
     try {
-
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(registerUserDto.email)) {
         throw new HttpException('Invalid email format.', 400);
       }
-      
-      const existingUser = await this.userRepository.findOne({ where: { email: registerUserDto.email } });
+
+      const existingUser = await this.userRepository.findOne({
+        where: { email: registerUserDto.email },
+      });
       if (existingUser) {
         throw new HttpException('Email is already registered.', 400);
       }
-      
-      const existingUserByUsername = await this.userRepository.findOne({ where: { username: registerUserDto.username } });
+
+      const existingUserByUsername = await this.userRepository.findOne({
+        where: { username: registerUserDto.username },
+      });
       if (existingUserByUsername) {
         throw new HttpException('Username is already taken.', 400);
       }
 
       const password = registerUserDto.password;
-      const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-  
+      const passwordRegex =
+        /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
       if (!passwordRegex.test(password)) {
-        throw new HttpException('Password must be at least 8 characters long, include at least one letter, one number, and one special character.', 400);
+        throw new HttpException(
+          'Password must be at least 8 characters long, include at least one letter, one number, and one special character.',
+          400,
+        );
       }
 
       const hashedPassword = await bcrypt.hash(registerUserDto.password, 8);
       registerUserDto.password = hashedPassword;
- 
+
       const newUser = this.userRepository.create(registerUserDto);
       const savedUser = await this.userRepository.save(newUser);
 
       if (savedUser == null || savedUser == undefined) {
-        throw new HttpException("Bad Request.", 400)
+        throw new HttpException('Bad Request.', 400);
       }
-      const response = { message: "The user has been successfully created.", user: savedUser };
-      console.log("Response from register:", response);
+      const response = {
+        message: 'The user has been successfully created.',
+        user: savedUser,
+      };
+      console.log('Response from register:', response);
       return response;
     } catch (error) {
       console.log(error);
-      throw error
+      throw error;
     }
- 
   }
 
-  async login(loginDto: LoginDTO){
-    try{
-      
+  async login(loginDto: LoginDTO) {
+    try {
       const user = await this.userRepository.findOne({
         where: [
-            { email: loginDto.emailOrUsername },
-            { username: loginDto.emailOrUsername }
-        ]
-    });
+          { email: loginDto.emailOrUsername },
+          { username: loginDto.emailOrUsername },
+        ],
+      });
 
       if (!user) {
-        throw new HttpException("User not found!", 404);
+        throw new HttpException('User not found!', 404);
       }
 
       const result = await bcrypt.compare(loginDto.password, user.password);
@@ -80,15 +90,11 @@ export class UserService {
       }
 
       console.log(result);
-      const token = this.jwtService.sign(
-        {id:user.userid},
-        {expiresIn:'15d',privateKey:"***"}
-      );
-      
+      const token = this.jwtService.sign({ id: user.userid });
+
       return { message: 'Login successful', token: token };
-      
     } catch (error) {
-      throw error
+      throw error;
     }
   }
 
@@ -108,13 +114,15 @@ export class UserService {
 
   async findOne(id: number): Promise<Users> {
     try {
-      const usertoFind = await this.userRepository.findOne({where: { userid: id}});
+      const usertoFind = await this.userRepository.findOne({
+        where: { userid: id },
+      });
       if (usertoFind == null || usertoFind == undefined) {
-        throw new HttpException("User not found", 404)
+        throw new HttpException('User not found', 404);
       }
       return usertoFind;
-    } catch(error){
-      throw error
+    } catch (error) {
+      throw error;
     }
   }
 
@@ -126,23 +134,29 @@ export class UserService {
           throw new HttpException('Invalid email format.', 400);
         }
 
-        const existingUser = await this.userRepository.findOne({ where: { email: updateData.email } });
+        const existingUser = await this.userRepository.findOne({
+          where: { email: updateData.email },
+        });
         if (existingUser && existingUser.userid !== id) {
           throw new HttpException('Email is already registered.', 400);
         }
       }
-  
+
       if (updateData.password) {
-        const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+        const passwordRegex =
+          /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
         if (!passwordRegex.test(updateData.password)) {
-          throw new HttpException('Password must be at least 8 characters long, include at least one letter, one number, and one special character.', 400);
+          throw new HttpException(
+            'Password must be at least 8 characters long, include at least one letter, one number, and one special character.',
+            400,
+          );
         }
-  
+
         updateData.password = await bcrypt.hash(updateData.password, 10);
       }
-  
+
       await this.userRepository.update(id, updateData);
-  
+
       return await this.findOne(id);
     } catch (error) {
       throw error;
