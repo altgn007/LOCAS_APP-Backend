@@ -1,44 +1,51 @@
-version: '3.8'
-services:
-  app:
-    build:
-     context: .
-     dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
-    command: npm run start:dev
-    depends_on:
-      - db
-    networks:
-      - location_network
-  admin:
-    image: adminer
-    restart: always
-    depends_on:
-      - db
-    ports:
-      - "8080:8080"
-    networks:
-      - location_network     
-  db:
-    image: postgres
-    container_name: anil_container
-    restart: always
-    environment:
-      POSTGRES_USER: mali
-      POSTGRES_PASSWORD: ***
-      POSTGRES_DB: locas-app-db
-    networks:
-     - location_network
-    ports:
-      - "5432:5432"
-    volumes:
-      - db-data:/var/lib/postgresql/data
- 
-volumes:
-  postgres_data:
-  db-data:
+# One-command local stack: `docker compose up --build`
+# Reads credentials from .env (copy .env.example first).
+name: locas
 
-networks:
-  location_network:
-   driver: bridge
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      # The container always listens on 3000; PORT in .env only picks the host port.
+      PORT: 3000
+      # Schema sync stays on for local development; production should use migrations.
+      NODE_ENV: development
+    ports:
+      - '${PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      # Bound to localhost only, so the database is not reachable from the network.
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Optional DB browser: `docker compose --profile tools up`
+  adminer:
+    image: adminer:5
+    profiles: [tools]
+    ports:
+      - '127.0.0.1:${ADMINER_PORT:-8080}:8080'
+    depends_on:
+      - db
+
+volumes:
+  db-data:
