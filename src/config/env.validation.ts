@@ -60,7 +60,11 @@ export class EnvironmentVariables {
   JWT_EXPIRES_IN: string = '7d';
 
   /** Seed demo users, friendships and live check-ins on startup. */
-  @Transform(({ value }) => value === true || value === 'true')
+  // Read the raw value: implicit conversion would already have turned the
+  // string "false" into true (any non-empty string is truthy).
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    [true, 'true', '1'].includes(obj.SEED_DEMO as string | boolean),
+  )
   @IsBoolean()
   SEED_DEMO: boolean = false;
 
