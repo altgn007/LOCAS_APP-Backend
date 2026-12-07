@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { NotificationType } from '../notifications/notification.entity.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PostsService } from '../posts/posts.service.js';
 import { Comment } from './comment.entity.js';
 import type { CreateCommentDto, UpdateCommentDto } from './dto/comment.dto.js';
@@ -14,6 +16,7 @@ export class CommentsService {
   constructor(
     @InjectRepository(Comment) private readonly comments: Repository<Comment>,
     private readonly posts: PostsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async listForPost(postId: number): Promise<Comment[]> {
@@ -30,10 +33,16 @@ export class CommentsService {
     authorId: number,
     dto: CreateCommentDto,
   ): Promise<Comment> {
-    await this.posts.findById(postId);
+    const post = await this.posts.findById(postId);
     const saved = await this.comments.save(
       this.comments.create({ postId, authorId, text: dto.text }),
     );
+    await this.notifications.notify([post.authorId], {
+      type: NotificationType.Comment,
+      actorId: authorId,
+      postId,
+      venueId: post.venueId,
+    });
     return this.findById(saved.id);
   }
 

@@ -4,13 +4,14 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
 import { PublicUserDto, toPublicUser } from '../../users/dto/user.dto.js';
+import { UPLOADED_PHOTO_PATTERN } from '../../uploads/uploads.controller.js';
 import type { Post } from '../post.entity.js';
 
 export class CreatePostDto {
@@ -25,10 +26,14 @@ export class CreatePostDto {
   @MaxLength(500)
   caption: string;
 
-  @ApiPropertyOptional({ example: 'https://example.com/photo.jpg' })
+  @ApiPropertyOptional({
+    example: '/uploads/0b5c2f2e-8f0e-4a51-9d55-6f3b1c2a7e10.jpg',
+    description: 'A url returned by POST /uploads/photos',
+  })
   @IsOptional()
-  @IsUrl({ protocols: ['https', 'http'], require_protocol: true })
-  @MaxLength(2048)
+  @Matches(UPLOADED_PHOTO_PATTERN, {
+    message: 'photoUrl must come from POST /uploads/photos',
+  })
   photoUrl?: string;
 }
 
@@ -39,6 +44,25 @@ export class UpdatePostDto {
   @MinLength(1)
   @MaxLength(500)
   caption: string;
+}
+
+export class FeedQuery {
+  @ApiPropertyOptional({
+    description: 'Return posts older than this id (paging)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  beforeId?: number;
+
+  @ApiPropertyOptional({ default: 20, maximum: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit: number = 20;
 }
 
 export class ListPostsQuery {
@@ -83,13 +107,19 @@ export class VenueSummaryDto {
 export class PostDto {
   @ApiProperty() id: number;
   @ApiProperty() caption: string;
-  @ApiProperty({ type: String, nullable: true }) photoUrl: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Relative to the API base URL',
+  })
+  photoUrl: string | null;
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: PublicUserDto }) author: PublicUserDto;
   @ApiProperty({ type: VenueSummaryDto }) venue: VenueSummaryDto;
+  @ApiProperty() commentCount: number;
 }
 
-export const toPostDto = (post: Post): PostDto => ({
+export const toPostDto = (post: Post, commentCount = 0): PostDto => ({
   id: post.id,
   caption: post.caption,
   photoUrl: post.photoUrl,
@@ -100,4 +130,5 @@ export const toPostDto = (post: Post): PostDto => ({
     name: post.venue.name,
     district: post.venue.district,
   },
+  commentCount,
 });

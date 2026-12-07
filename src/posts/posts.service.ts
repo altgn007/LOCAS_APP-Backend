@@ -4,12 +4,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, LessThan, Repository } from 'typeorm';
+import { FindOptionsWhere, In, LessThan, Repository } from 'typeorm';
+import { Comment } from '../comments/comment.entity.js';
+import { FriendsService } from '../friends/friends.service.js';
 import { VenuesService } from '../venues/venues.service.js';
-import type {
-  CreatePostDto,
-  ListPostsQuery,
-  UpdatePostDto,
+import {
+  type CreatePostDto,
+  type FeedQuery,
+  type ListPostsQuery,
+  type PostDto,
+  toPostDto,
+  type UpdatePostDto,
 } from './dto/post.dto.js';
 import { Post } from './post.entity.js';
 
@@ -19,8 +24,38 @@ const WITH_RELATIONS = { author: true, venue: true } as const;
 export class PostsService {
   constructor(
     @InjectRepository(Post) private readonly posts: Repository<Post>,
+    @InjectRepository(Comment) private readonly comments: Repository<Comment>,
     private readonly venues: VenuesService,
+    private readonly friends: FriendsService,
   ) {}
+
+  /** Posts by you and your friends, newest first. */
+  async feed(userId: number, query: FeedQuery): Promise<Post[]> {
+    const authors = [userId, ...(await this.friends.friendIds(userId))];
+    return this.posts.find({
+      where: {
+        authorId: In(authors),
+        ...(query.beforeId ? { id: LessThan(query.beforeId) } : {}),
+      },
+      relations: WITH_RELATIONS,
+      order: { id: 'DESC' },
+      take: query.limit,
+    });
+  }
+
+  /** Maps posts to DTOs with their comment counts, in one extra query. */
+  async toDtos(posts: Post[]): Promise<PostDto[]> {
+    if (posts.length === 0) return [];
+    const rows = await this.comments
+      .createQueryBuilder('c')
+      .select('c.postId', 'postId')
+      .addSelect('COUNT(*)::int', 'count')
+      .where('c.postId IN (:...ids)', { ids: posts.map((p) => p.id) })
+      .groupBy('c.postId')
+      .getRawMany<{ postId: number; count: number }>();
+    const counts = new Map(rows.map((r) => [r.postId, r.count]));
+    return posts.map((p) => toPostDto(p, counts.get(p.id) ?? 0));
+  }
 
   async create(authorId: number, dto: CreatePostDto): Promise<Post> {
     await this.venues.findById(dto.venueId); // 404 for an unknown venue

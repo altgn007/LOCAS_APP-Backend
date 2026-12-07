@@ -26,11 +26,12 @@ import {
 } from '../common/decorators/current-user.decorator.js';
 import {
   CreatePostDto,
+  FeedQuery,
   ListPostsQuery,
   PostDto,
-  toPostDto,
   UpdatePostDto,
 } from './dto/post.dto.js';
+import type { Post as PostEntity } from './post.entity.js';
 import { PostsService } from './posts.service.js';
 
 @ApiTags('Posts')
@@ -47,21 +48,31 @@ export class PostsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreatePostDto,
   ): Promise<PostDto> {
-    return toPostDto(await this.posts.create(user.id, dto));
+    return this.one(await this.posts.create(user.id, dto));
+  }
+
+  @Get('feed')
+  @ApiOperation({ summary: 'Posts by you and your friends, newest first' })
+  @ApiOkResponse({ type: [PostDto] })
+  async feed(
+    @CurrentUser() user: AuthUser,
+    @Query() query: FeedQuery,
+  ): Promise<PostDto[]> {
+    return this.posts.toDtos(await this.posts.feed(user.id, query));
   }
 
   @Get()
   @ApiOperation({ summary: 'Newest posts first, optionally filtered' })
   @ApiOkResponse({ type: [PostDto] })
   async list(@Query() query: ListPostsQuery): Promise<PostDto[]> {
-    return (await this.posts.list(query)).map(toPostDto);
+    return this.posts.toDtos(await this.posts.list(query));
   }
 
   @Get(':id')
   @ApiOkResponse({ type: PostDto })
   @ApiNotFoundResponse()
   async findOne(@Param('id', ParseIntPipe) id: number): Promise<PostDto> {
-    return toPostDto(await this.posts.findById(id));
+    return this.one(await this.posts.findById(id));
   }
 
   @Patch(':id')
@@ -73,7 +84,7 @@ export class PostsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: UpdatePostDto,
   ): Promise<PostDto> {
-    return toPostDto(await this.posts.update(id, user.id, dto));
+    return this.one(await this.posts.update(id, user.id, dto));
   }
 
   @Delete(':id')
@@ -86,5 +97,9 @@ export class PostsController {
     @CurrentUser() user: AuthUser,
   ): Promise<void> {
     await this.posts.remove(id, user.id);
+  }
+
+  private async one(post: PostEntity): Promise<PostDto> {
+    return (await this.posts.toDtos([post]))[0];
   }
 }
