@@ -1,31 +1,25 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module.js';
 import { CommentsModule } from './comments/comments.module.js';
-import { Comments } from './comments/comment.entity.js';
-import { EnvironmentVariables, validateEnv } from './config/env.validation.js';
-import { AuthMiddleware } from './middleware/auth.middleware.js';
-import { Posts } from './posts/post.entity.js';
-import { PostModule } from './posts/posts.module.js';
-import { Restaurants } from './restaurants/restaurants.entity.js';
-import { RestaurantModule } from './restaurants/restaurants.module.js';
-import { Users } from './user/user.entity.js';
-import { UserModule } from './user/users.module.js';
+import {
+  type EnvironmentVariables,
+  NodeEnv,
+  validateEnv,
+} from './config/env.validation.js';
+import { HealthController } from './health/health.controller.js';
+import { PostsModule } from './posts/posts.module.js';
+import { UsersModule } from './users/users.module.js';
+import { VenuesModule } from './venues/venues.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    JwtModule.registerAsync({
-      global: true,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
-        secret: config.get('JWT_SECRET', { infer: true }),
-        signOptions: {
-          expiresIn: config.get('JWT_EXPIRES_IN', { infer: true }),
-        },
-      }),
-    }),
+    // Default limit for every route: 120 requests per minute per client.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
@@ -35,18 +29,20 @@ import { UserModule } from './user/users.module.js';
         username: config.get('DB_USER', { infer: true }),
         password: config.get('DB_PASSWORD', { infer: true }),
         database: config.get('DB_NAME', { infer: true }),
-        entities: [Users, Restaurants, Posts, Comments],
-        synchronize: config.get('NODE_ENV', { infer: true }) !== 'production',
+        autoLoadEntities: true,
+        // Convenient while the schema is evolving; production would use migrations.
+        synchronize:
+          config.get('NODE_ENV', { infer: true }) !== NodeEnv.Production,
       }),
     }),
-    UserModule,
-    PostModule,
-    RestaurantModule,
+    AuthModule,
+    UsersModule,
+    VenuesModule,
+    PostsModule,
     CommentsModule,
   ],
+  controllers: [HealthController],
+  // Runs before the JWT guard (registered in AuthModule), so floods are cut early.
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(AuthMiddleware).forRoutes('Locas');
-  }
-}
+export class AppModule {}
