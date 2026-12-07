@@ -1,6 +1,8 @@
-import { plainToInstance } from 'class-transformer';
+import { plainToInstance, Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
+  IsOptional,
   IsInt,
   IsNotEmpty,
   IsString,
@@ -56,6 +58,32 @@ export class EnvironmentVariables {
 
   @IsString()
   JWT_EXPIRES_IN: string = '7d';
+
+  /** Seed demo users, friendships and live check-ins on startup. */
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  SEED_DEMO: boolean = false;
+
+  /** Password of every seeded demo account (required for SEED_DEMO). */
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  DEMO_PASSWORD?: string;
+
+  /** Where uploaded photos are stored on disk. */
+  @IsString()
+  UPLOAD_DIR: string = './uploads';
+
+  /** SMTP server for password-reset mail. Unset = codes are only logged. */
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsInt()
+  SMTP_PORT: number = 1025;
+
+  @IsString()
+  MAIL_FROM: string = 'LOCAS <no-reply@locas.test>';
 }
 
 export function validateEnv(

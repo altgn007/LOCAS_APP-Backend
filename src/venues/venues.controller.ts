@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiNotFoundResponse,
@@ -6,7 +6,11 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Venue } from './venue.entity.js';
+import {
+  type AuthUser,
+  CurrentUser,
+} from '../common/decorators/current-user.decorator.js';
+import { ListVenuesQuery, VenueDetailDto, VenueDto } from './dto/venue.dto.js';
 import { VenuesService } from './venues.service.js';
 
 @ApiTags('Venues')
@@ -16,17 +20,22 @@ export class VenuesController {
   constructor(private readonly venues: VenuesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'All venues' })
-  @ApiOkResponse({ type: [Venue] })
-  findAll(): Promise<Venue[]> {
-    return this.venues.findAll();
+  @ApiOperation({
+    summary: 'Venues with live crowdedness; nearest first with lat/lng',
+  })
+  @ApiOkResponse({ type: [VenueDto] })
+  list(@Query() query: ListVenuesQuery): Promise<VenueDto[]> {
+    return this.venues.list(query);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'One venue' })
-  @ApiOkResponse({ type: Venue })
+  @ApiOperation({ summary: 'One venue, with which friends are there now' })
+  @ApiOkResponse({ type: VenueDetailDto })
   @ApiNotFoundResponse()
-  findOne(@Param('id', ParseIntPipe) id: number): Promise<Venue> {
-    return this.venues.findById(id);
+  detail(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<VenueDetailDto> {
+    return this.venues.detail(id, user.id);
   }
 }
