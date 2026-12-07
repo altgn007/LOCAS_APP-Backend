@@ -1,39 +1,39 @@
 import {
-  Entity,
   Column,
   CreateDateColumn,
-  PrimaryGeneratedColumn,
-  ManyToOne,
+  Entity,
+  Index,
   JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
-import { Posts } from '../posts/post.entity.js';
-import { Users } from '../user/user.entity.js';
-import { ApiProperty } from '@nestjs/swagger';
+import { Post } from '../posts/post.entity.js';
+import { User } from '../users/user.entity.js';
 
 @Entity('comments')
-export class Comments {
+export class Comment {
   @PrimaryGeneratedColumn()
-  commentid: number;
+  id: number;
 
-  @Column({ type: 'text' })
-  @ApiProperty({
-    example: 'Great post!',
-    description: 'The text of the comment',
-  })
-  commentText: string;
+  @Index()
+  @Column()
+  postId: number;
 
-  @CreateDateColumn()
-  @ApiProperty({
-    description: 'The date the comment was created',
-    readOnly: true,
-  })
-  commentDate: Date;
+  @ManyToOne(() => Post, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'postId' })
+  post: Relation<Post>;
 
-  @ManyToOne(() => Users, (user) => user.userid)
-  @ApiProperty({ description: 'The user who made the comment' })
-  user: Users;
+  @Column()
+  authorId: number;
 
-  @ManyToOne(() => Posts, (post) => post.postid)
-  @ApiProperty({ description: 'The post on which the comment was made' })
-  post: Posts;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'authorId' })
+  author: Relation<User>;
+
+  @Column({ type: 'varchar', length: 300 })
+  text: string;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
 }

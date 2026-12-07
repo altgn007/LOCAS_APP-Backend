@@ -1,34 +1,47 @@
 import {
-  Entity,
   Column,
-  PrimaryGeneratedColumn,
-  ManyToOne,
-  OneToMany,
+  CreateDateColumn,
+  Entity,
+  Index,
   JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
-import { Users } from '../user/user.entity.js';
-import { Restaurants } from '../restaurants/restaurants.entity.js';
-import { Comments } from '../comments/comment.entity.js';
+import { User } from '../users/user.entity.js';
+import { Venue } from '../venues/venue.entity.js';
 
+/** A photo/caption a user shares about a venue. */
 @Entity('posts')
-export class Posts {
+export class Post {
   @PrimaryGeneratedColumn()
-  postid: number;
+  id: number;
 
-  @ManyToOne(() => Users, (user) => user.posts)
-  @JoinColumn({ name: 'userId' })
-  user: Users;
+  @Index()
+  @Column()
+  authorId: number;
 
-  @ManyToOne(() => Restaurants, (restaurant) => restaurant.posts)
-  @JoinColumn({ name: 'restaurantId' })
-  restaurant: Restaurants;
+  // Relation<> keeps decorator metadata from touching the class at load time,
+  // which matters for circular imports under ESM.
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'authorId' })
+  author: Relation<User>;
 
-  @Column({ type: 'text' })
-  photoURL: string;
+  @Index()
+  @Column()
+  venueId: number;
 
-  @Column({ type: 'text' })
+  @ManyToOne(() => Venue, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'venueId' })
+  venue: Relation<Venue>;
+
+  @Column({ type: 'varchar', length: 500 })
   caption: string;
 
-  @Column({ type: 'text' })
-  date: string;
+  @Column({ type: 'text', nullable: true })
+  photoUrl: string | null;
+
+  @Index()
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
 }

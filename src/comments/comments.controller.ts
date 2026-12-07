@@ -1,84 +1,85 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
   Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
   Param,
+  ParseIntPipe,
+  Patch,
+  Post,
 } from '@nestjs/common';
 import {
-  ApiTags,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
-  ApiParam,
-  ApiBody,
-  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
+import {
+  type AuthUser,
+  CurrentUser,
+} from '../common/decorators/current-user.decorator.js';
 import { CommentsService } from './comments.service.js';
-import { Comments } from './comment.entity.js';
-import { CreateCommentDto } from '../dto/create-comment.dto.js';
-import { UpdateCommentDto } from '../dto/update-comment.dto.js';
+import {
+  CommentDto,
+  CreateCommentDto,
+  toCommentDto,
+  UpdateCommentDto,
+} from './dto/comment.dto.js';
 
 @ApiTags('Comments')
-@Controller('comments')
+@ApiBearerAuth()
+@Controller()
 export class CommentsController {
-  constructor(private readonly commentsService: CommentsService) {}
+  constructor(private readonly comments: CommentsService) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Create a new comment' })
-  @ApiBody({ type: CreateCommentDto })
-  @ApiResponse({
-    status: 201,
-    description: 'The comment has been successfully created.',
-  })
-  @ApiResponse({ status: 400, description: 'Bad Request.' })
-  async createComment(
-    @Body() createCommentDto: CreateCommentDto,
-  ): Promise<Comments> {
-    return this.commentsService.createComment(createCommentDto);
+  @Get('posts/:postId/comments')
+  @ApiOperation({ summary: 'Comments on a post, oldest first' })
+  @ApiOkResponse({ type: [CommentDto] })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  async list(
+    @Param('postId', ParseIntPipe) postId: number,
+  ): Promise<CommentDto[]> {
+    return (await this.comments.listForPost(postId)).map(toCommentDto);
   }
 
-  @Get()
-  @ApiOperation({ summary: 'Get all comments' })
-  @ApiResponse({ status: 200, description: 'Successful operation.' })
-  async findAll(): Promise<Comments[]> {
-    return this.commentsService.findAll();
+  @Post('posts/:postId/comments')
+  @ApiOperation({ summary: 'Comment on a post' })
+  @ApiCreatedResponse({ type: CommentDto })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  async create(
+    @Param('postId', ParseIntPipe) postId: number,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateCommentDto,
+  ): Promise<CommentDto> {
+    return toCommentDto(await this.comments.create(postId, user.id, dto));
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get comment by ID' })
-  @ApiParam({ name: 'id', description: 'Comment ID' })
-  @ApiResponse({ status: 200, description: 'Successful operation.' })
-  @ApiResponse({ status: 404, description: 'Comment not found.' })
-  async findOne(@Param('id') id: number): Promise<Comments> {
-    return this.commentsService.findOne(id);
+  @Patch('comments/:id')
+  @ApiOperation({ summary: 'Edit your own comment' })
+  @ApiOkResponse({ type: CommentDto })
+  @ApiForbiddenResponse()
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateCommentDto,
+  ): Promise<CommentDto> {
+    return toCommentDto(await this.comments.update(id, user.id, dto));
   }
 
-  @Put(':id')
-  @ApiOperation({ summary: 'Update comment by ID' })
-  @ApiParam({ name: 'id', description: 'Comment ID' })
-  @ApiBody({ type: UpdateCommentDto })
-  @ApiResponse({
-    status: 200,
-    description: 'The comment has been successfully updated.',
-  })
-  @ApiResponse({ status: 404, description: 'Comment not found.' })
-  async updateComment(
-    @Param('id') id: number,
-    @Body() updateCommentDto: UpdateCommentDto,
-  ): Promise<Comments> {
-    return this.commentsService.updateComment(id, updateCommentDto);
-  }
-
-  @Delete(':id')
-  @ApiOperation({ summary: 'Delete comment by ID' })
-  @ApiParam({ name: 'id', description: 'Comment ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'The comment has been successfully deleted.',
-  })
-  @ApiResponse({ status: 404, description: 'Comment not found.' })
-  async deleteComment(@Param('id') id: number): Promise<void> {
-    return this.commentsService.deleteComment(id);
+  @Delete('comments/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a comment (its author or the post owner)' })
+  @ApiNoContentResponse()
+  @ApiForbiddenResponse()
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.comments.remove(id, user.id);
   }
 }

@@ -1,68 +1,78 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Posts } from './post.entity.js';
-import { Users } from '../user/user.entity.js';
-import { Restaurants } from '../restaurants/restaurants.entity.js';
-import { CreatePostDto } from '../dto/create-post.dto.js';
+import { FindOptionsWhere, LessThan, Repository } from 'typeorm';
+import { VenuesService } from '../venues/venues.service.js';
+import type {
+  CreatePostDto,
+  ListPostsQuery,
+  UpdatePostDto,
+} from './dto/post.dto.js';
+import { Post } from './post.entity.js';
+
+const WITH_RELATIONS = { author: true, venue: true } as const;
 
 @Injectable()
 export class PostsService {
   constructor(
-    @InjectRepository(Posts)
-    private readonly postsRepository: Repository<Posts>,
-    @InjectRepository(Users)
-    private readonly usersRepository: Repository<Users>,
-    @InjectRepository(Restaurants)
-    private readonly restaurantsRepository: Repository<Restaurants>,
+    @InjectRepository(Post) private readonly posts: Repository<Post>,
+    private readonly venues: VenuesService,
   ) {}
 
-  async createPost(createPostDto: CreatePostDto): Promise<Posts> {
-    const { userId, restaurantId, photoURL, caption, date } = createPostDto;
-
-    const user = await this.usersRepository.findOne({
-      where: { userid: userId },
-    });
-    const restaurant = await this.restaurantsRepository.findOne({
-      where: { restaurantid: restaurantId },
-    });
-
-    if (!user || !restaurant) {
-      throw new Error('User or Restaurant not found');
-    }
-
-    const post = this.postsRepository.create({
-      user,
-      restaurant,
-      photoURL,
-      caption,
-      date, // Tarihi ISO 8601 formatında alıyoruz
-    });
-
-    return await this.postsRepository.save(post);
+  async create(authorId: number, dto: CreatePostDto): Promise<Post> {
+    await this.venues.findById(dto.venueId); // 404 for an unknown venue
+    const saved = await this.posts.save(
+      this.posts.create({
+        authorId,
+        venueId: dto.venueId,
+        caption: dto.caption,
+        photoUrl: dto.photoUrl ?? null,
+      }),
+    );
+    return this.findById(saved.id);
   }
 
-  async findAll(): Promise<Posts[]> {
-    return await this.postsRepository.find({
-      relations: { user: true, restaurant: true },
+  list(query: ListPostsQuery): Promise<Post[]> {
+    const where: FindOptionsWhere<Post> = {};
+    if (query.venueId) where.venueId = query.venueId;
+    if (query.authorId) where.authorId = query.authorId;
+    if (query.beforeId) where.id = LessThan(query.beforeId);
+    return this.posts.find({
+      where,
+      relations: WITH_RELATIONS,
+      order: { id: 'DESC' },
+      take: query.limit,
     });
   }
 
-  async findOne(id: number): Promise<Posts> {
-    const post = await this.postsRepository.findOne({
-      where: { postid: id },
-      relations: { user: true, restaurant: true },
+  async findById(id: number): Promise<Post> {
+    const post = await this.posts.findOne({
+      where: { id },
+      relations: WITH_RELATIONS,
     });
-    if (!post) throw new NotFoundException('Post not found');
+    if (!post) throw new NotFoundException('Post not found.');
     return post;
   }
 
-  async updatePost(id: number, updateData: Partial<Posts>): Promise<Posts> {
-    await this.postsRepository.update(id, updateData);
-    return this.findOne(id);
+  async update(id: number, userId: number, dto: UpdatePostDto): Promise<Post> {
+    const post = await this.findOwned(id, userId);
+    post.caption = dto.caption;
+    await this.posts.save(post);
+    return post;
   }
 
-  async deletePost(id: number): Promise<void> {
-    await this.postsRepository.delete(id);
+  async remove(id: number, userId: number): Promise<void> {
+    await this.posts.remove(await this.findOwned(id, userId));
+  }
+
+  private async findOwned(id: number, userId: number): Promise<Post> {
+    const post = await this.findById(id);
+    if (post.authorId !== userId) {
+      throw new ForbiddenException('You can only change your own posts.');
+    }
+    return post;
   }
 }

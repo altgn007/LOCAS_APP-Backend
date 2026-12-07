@@ -1,57 +1,74 @@
-import { NotFoundException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Comments } from './comment.entity.js';
-import { CreateCommentDto } from '../dto/create-comment.dto.js';
-import { UpdateCommentDto } from '../dto/update-comment.dto.js';
-import { Users } from '../user/user.entity.js';
-import { Posts } from '../posts/post.entity.js';
+import { PostsService } from '../posts/posts.service.js';
+import { Comment } from './comment.entity.js';
+import type { CreateCommentDto, UpdateCommentDto } from './dto/comment.dto.js';
 
 @Injectable()
 export class CommentsService {
   constructor(
-    @InjectRepository(Comments)
-    private readonly commentsRepository: Repository<Comments>,
-    @InjectRepository(Users)
-    private readonly usersRepository: Repository<Users>,
-    @InjectRepository(Posts)
-    private readonly postsRepository: Repository<Posts>,
+    @InjectRepository(Comment) private readonly comments: Repository<Comment>,
+    private readonly posts: PostsService,
   ) {}
-  async createComment(createCommentDto: CreateCommentDto): Promise<Comments> {
-    const { commentText, userid, postid } = createCommentDto;
-    const comment = this.commentsRepository.create({
-      commentText,
-      commentDate: new Date(),
-      user: { userid },
-      post: { postid },
-    });
-    return await this.commentsRepository.save(comment);
-  }
 
-  async findAll(): Promise<Comments[]> {
-    return await this.commentsRepository.find({
-      relations: { user: true, post: true },
+  async listForPost(postId: number): Promise<Comment[]> {
+    await this.posts.findById(postId); // 404 for an unknown post
+    return this.comments.find({
+      where: { postId },
+      relations: { author: true },
+      order: { id: 'ASC' },
     });
   }
 
-  async findOne(id: number): Promise<Comments> {
-    const comment = await this.commentsRepository.findOne({
-      where: { commentid: id },
-      relations: { user: true, post: true },
-    });
-    if (!comment) throw new NotFoundException('Comment not found');
-    return comment;
+  async create(
+    postId: number,
+    authorId: number,
+    dto: CreateCommentDto,
+  ): Promise<Comment> {
+    await this.posts.findById(postId);
+    const saved = await this.comments.save(
+      this.comments.create({ postId, authorId, text: dto.text }),
+    );
+    return this.findById(saved.id);
   }
 
-  async updateComment(
+  async update(
     id: number,
-    updateCommentDto: UpdateCommentDto,
-  ): Promise<Comments> {
-    await this.commentsRepository.update(id, updateCommentDto);
-    return this.findOne(id);
+    userId: number,
+    dto: UpdateCommentDto,
+  ): Promise<Comment> {
+    const comment = await this.findById(id);
+    if (comment.authorId !== userId) {
+      throw new ForbiddenException('You can only edit your own comments.');
+    }
+    comment.text = dto.text;
+    return this.comments.save(comment);
   }
 
-  async deleteComment(id: number): Promise<void> {
-    await this.commentsRepository.delete(id);
+  /** The comment's author or the post's author may delete it. */
+  async remove(id: number, userId: number): Promise<void> {
+    const comment = await this.comments.findOne({
+      where: { id },
+      relations: { post: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found.');
+    if (comment.authorId !== userId && comment.post.authorId !== userId) {
+      throw new ForbiddenException('You cannot delete this comment.');
+    }
+    await this.comments.remove(comment);
+  }
+
+  private async findById(id: number): Promise<Comment> {
+    const comment = await this.comments.findOne({
+      where: { id },
+      relations: { author: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found.');
+    return comment;
   }
 }

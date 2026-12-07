@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Posts } from './post.entity.js';
-import { PostsService } from './posts.service.js';
+import { VenuesModule } from '../venues/venues.module.js';
+import { Post } from './post.entity.js';
 import { PostsController } from './posts.controller.js';
-import { Users } from '../user/user.entity.js';
-import { Restaurants } from '../restaurants/restaurants.entity.js';
+import { PostsService } from './posts.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Posts, Users, Restaurants])],
+  imports: [TypeOrmModule.forFeature([Post]), VenuesModule],
   providers: [PostsService],
   controllers: [PostsController],
+  exports: [PostsService],
 })
-export class PostModule {}
+export class PostsModule {}

@@ -1,81 +1,90 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
   Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
   Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
-import { PostsService } from './posts.service.js';
 import {
-  ApiTags,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
-  ApiParam,
-  ApiBody,
-  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
-import { Posts } from './post.entity.js';
-import { CreatePostDto } from '../dto/create-post.dto.js';
+import {
+  type AuthUser,
+  CurrentUser,
+} from '../common/decorators/current-user.decorator.js';
+import {
+  CreatePostDto,
+  ListPostsQuery,
+  PostDto,
+  toPostDto,
+  UpdatePostDto,
+} from './dto/post.dto.js';
+import { PostsService } from './posts.service.js';
 
 @ApiTags('Posts')
+@ApiBearerAuth()
 @Controller('posts')
 export class PostsController {
-  constructor(private readonly postsService: PostsService) {}
+  constructor(private readonly posts: PostsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a new post' })
-  @ApiBody({ type: CreatePostDto })
-  @ApiResponse({
-    status: 201,
-    description: 'The post has been successfully created.',
-  })
-  @ApiResponse({ status: 400, description: 'Bad Request.' })
-  async createPost(@Body() createPostDto: CreatePostDto): Promise<Posts> {
-    return this.postsService.createPost(createPostDto);
+  @ApiOperation({ summary: 'Share a post about a venue' })
+  @ApiCreatedResponse({ type: PostDto })
+  @ApiNotFoundResponse({ description: 'Venue not found' })
+  async create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreatePostDto,
+  ): Promise<PostDto> {
+    return toPostDto(await this.posts.create(user.id, dto));
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all posts' })
-  @ApiResponse({ status: 200, description: 'Successful operation.' })
-  async findAll(): Promise<Posts[]> {
-    return this.postsService.findAll();
+  @ApiOperation({ summary: 'Newest posts first, optionally filtered' })
+  @ApiOkResponse({ type: [PostDto] })
+  async list(@Query() query: ListPostsQuery): Promise<PostDto[]> {
+    return (await this.posts.list(query)).map(toPostDto);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get post by ID' })
-  @ApiParam({ name: 'id', description: 'Post ID' })
-  @ApiResponse({ status: 200, description: 'Successful operation.' })
-  @ApiResponse({ status: 404, description: 'Post not found.' })
-  async findOne(@Param('id') id: number): Promise<Posts> {
-    return this.postsService.findOne(id);
+  @ApiOkResponse({ type: PostDto })
+  @ApiNotFoundResponse()
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<PostDto> {
+    return toPostDto(await this.posts.findById(id));
   }
 
-  @Put(':id')
-  @ApiOperation({ summary: 'Update post by ID' })
-  @ApiParam({ name: 'id', description: 'Post ID' })
-  @ApiBody({ type: Posts })
-  @ApiResponse({
-    status: 200,
-    description: 'The post has been successfully updated.',
-  })
-  @ApiResponse({ status: 404, description: 'Post not found.' })
-  async updatePost(
-    @Param('id') id: number,
-    @Body() updateData: Partial<Posts>,
-  ): Promise<Posts> {
-    return this.postsService.updatePost(id, updateData);
+  @Patch(':id')
+  @ApiOperation({ summary: 'Edit the caption of your own post' })
+  @ApiOkResponse({ type: PostDto })
+  @ApiForbiddenResponse({ description: 'Not your post' })
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdatePostDto,
+  ): Promise<PostDto> {
+    return toPostDto(await this.posts.update(id, user.id, dto));
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete post by ID' })
-  @ApiParam({ name: 'id', description: 'Post ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'The post has been successfully deleted.',
-  })
-  @ApiResponse({ status: 404, description: 'Post not found.' })
-  async deletePost(@Param('id') id: number): Promise<void> {
-    return this.postsService.deletePost(id);
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete your own post' })
+  @ApiNoContentResponse()
+  @ApiForbiddenResponse({ description: 'Not your post' })
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.posts.remove(id, user.id);
   }
 }
